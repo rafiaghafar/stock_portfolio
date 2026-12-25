@@ -6,9 +6,23 @@ import pandas as pd
 import tensorflow as tf
 # Puts numbers on a common scale
 from sklearn.preprocessing import StandardScaler
+# Draws tables with borders
+from tabulate import tabulate
 
 # We look back 60 days and predict 30 days ahead
 LOOKBACK, HORIZON = 60, 30
+
+# Print the training history of one company as a table
+def print_history(name, loss):
+    # The epoch whose weights were kept (lowest validation loss)
+    best = loss["val_loss"].idxmin()
+    # One row per epoch
+    rows = [[i + 1, r["loss"], r["mae"], r["val_loss"], r["val_mae"], "<-- best" if i == best else ""]
+            for i, r in loss.iterrows()]
+    # Title and table
+    print(f"\n{name}: training results ({len(loss)} epochs)")
+    print(tabulate(rows, headers=["Epoch", "Train Loss", "Train MAE", "Val Loss", "Val MAE", ""],
+                   tablefmt="fancy_outline", floatfmt=".4f"))
 
 # Train and test one model for one company
 def train_one(price):
@@ -52,7 +66,7 @@ def train_one(price):
         tf.keras.layers.Dense(HORIZON),
     ])
     # Adam optimiser, with a loss that tolerates outliers
-    net.compile(optimizer=tf.keras.optimizers.Adam(5e-4), loss="huber")
+    net.compile(optimizer=tf.keras.optimizers.Adam(5e-4), loss="huber", metrics=["mae"])
     # Train the network
     hist = net.fit(
         # Training data
@@ -80,8 +94,6 @@ def train_one(price):
     metrics = {
         # Typical size of the model's error
         "Model RMSE": np.sqrt(np.mean((actual - guess) ** 2)),
-        # Error if we just assume no change
-        "Naive RMSE": np.sqrt(np.mean((actual - prev) ** 2)),
         # Average percentage error
         "MAPE %": np.mean(np.abs(actual - guess) / actual) * 100,
         # How often up or down was right
@@ -99,6 +111,8 @@ def train_one(price):
     # Table of forecast prices
     fc = pd.DataFrame({"Date": days, "Forecast": future})
     # Record of the training loss
-    loss = pd.DataFrame({"Train": hist.history["loss"], "Validation": hist.history["val_loss"]})
+    loss = pd.DataFrame(hist.history)
+    # Show it as a table
+    print_history(price.name, loss)
     # Return all results
     return metrics, test, fc, loss
