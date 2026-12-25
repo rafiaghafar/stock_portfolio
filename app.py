@@ -69,7 +69,7 @@ st.sidebar.caption(f"Data to {prices.index[-1]:%d %b %Y}")
 # Switch for automatic refresh
 auto = st.sidebar.toggle("Auto update")
 # How often to refresh
-hours = st.sidebar.selectbox("Update every (hours)", [6, 12, 24], index=2)
+days = st.sidebar.selectbox("Update every (days)", [1, 2, 3])
 
 # Check every ten minutes when switched on
 @st.fragment(run_every=600 if auto else None)
@@ -80,7 +80,7 @@ def updater():
     # Show that time
     st.caption(f"Last updated {time.strftime('%d %b %H:%M UTC', time.gmtime(updated))}")
     # Is a refresh due?
-    if auto and time.time() - updated > hours * 3600:
+    if auto and time.time() - updated > days * 86400:
         # Try it
         try:
             # Load the training job
