@@ -1,3 +1,5 @@
+# File paths
+import os
 # Maths on arrays
 import numpy as np
 # Tables
@@ -11,6 +13,34 @@ from tabulate import tabulate
 
 # We look back 60 days and predict 30 days ahead
 LOOKBACK, HORIZON = 60, 30
+# Folder where trained models are kept
+MODEL_DIR = "models"
+
+# Where one company's model and scaling are saved
+def model_paths(name):
+    return os.path.join(MODEL_DIR, f"{name}.keras"), os.path.join(MODEL_DIR, f"{name}.npz")
+
+# Turn predicted returns into a table of future prices
+def forecast_table(price, returns):
+    # Forecast prices from the latest price
+    future = price.iloc[-1] * np.exp(returns)
+    # The next 30 weekdays (market holidays are not removed)
+    days = pd.bdate_range(price.index[-1], periods=HORIZON + 1)[1:]
+    # Table of forecast prices
+    return pd.DataFrame({"Date": days, "Forecast": future})
+
+# Forecast with the saved model, without training
+def forecast_one(price):
+    # Files saved by train_one
+    net_file, scale_file = model_paths(price.name)
+    # Load the network and the scaling numbers
+    net, s = tf.keras.models.load_model(net_file), np.load(scale_file)
+    # Latest 60 daily log returns, scaled as in training
+    x = (np.log(price).diff().values[-LOOKBACK:] - s["x_mean"]) / s["x_scale"]
+    # Predict and undo the scaling
+    pred = net.predict(x[None, :], verbose=0)[0] * s["y_scale"] + s["y_mean"]
+    # Table of forecast prices
+    return forecast_table(price, pred)
 
 # Print the training history of one company as a table
 def print_history(name, loss):
@@ -105,11 +135,12 @@ def train_one(price):
     test = pd.DataFrame({"Date": dates, "Actual": actual, "Predicted": guess})
 
     # Forecast forward from the latest 60 days
-    future = price.iloc[-1] * np.exp(predict(r[-LOOKBACK:][None, :])[0])
-    # The next 30 weekdays (market holidays are not removed)
-    days = pd.bdate_range(price.index[-1], periods=HORIZON + 1)[1:]
-    # Table of forecast prices
-    fc = pd.DataFrame({"Date": days, "Forecast": future})
+    fc = forecast_table(price, predict(r[-LOOKBACK:][None, :])[0])
+    # Save the model and scaling so it is not trained again
+    os.makedirs(MODEL_DIR, exist_ok=True)
+    net_file, scale_file = model_paths(price.name)
+    net.save(net_file)
+    np.savez(scale_file, x_mean=xs.mean_, x_scale=xs.scale_, y_mean=ys.mean_, y_scale=ys.scale_)
     # Record of the training loss
     loss = pd.DataFrame(hist.history)
     # Show it as a table

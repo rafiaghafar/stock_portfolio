@@ -24,7 +24,7 @@ h1{letter-spacing:-.02em}
 </style>""", unsafe_allow_html=True)
 
 # Remember loaded files so pages open quickly
-@st.cache_data
+@st.cache_data(ttl=3600)
 # Read the saved results
 def load():
     # Prices
