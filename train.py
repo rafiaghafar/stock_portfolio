@@ -1,5 +1,10 @@
+# Hide TensorFlow's technical messages (must come before TensorFlow loads)
+import os
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 # Tables
 import pandas as pd
+# Draws tables with borders
+from tabulate import tabulate
 # Our download function and company list
 from data import download_prices, TICKERS
 # Our model
@@ -35,7 +40,10 @@ def run(tickers=TICKERS):
     # Save training history
     pd.concat(losses).to_csv("losses.csv", index=False)
     # Print a summary
-    print(pd.DataFrame(metrics).T.round(2))
+    summary = pd.DataFrame(metrics).T
+    print("\nAccuracy summary (test data)")
+    print(tabulate(summary, headers=["Company", *summary.columns],
+                   tablefmt="fancy_outline", floatfmt=".2f"))
 
 # Only when this file is run directly
 if __name__ == "__main__":
